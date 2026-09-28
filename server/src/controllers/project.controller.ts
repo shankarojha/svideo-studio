@@ -1,13 +1,22 @@
 import type { Request, Response } from 'express';
+import type {
+  ProjectInsert,
+  ProjectUpdate,
+} from '../types/project.types.js';
 //PROJECT SERVICE
-import { createProject, getProjects, getProjectById } from '../services/project.service.js';
+import {
+  createProject,
+  getProjects,
+  getProjectById,
+  updateProject,
+} from '../services/project.service.js';
 //ZOD VALIDATOR
 import { createProjectSchema, projectIdSchema } from '../validators/project.validator.js';
 //ASYNC HANDLER
 import { asyncHandler } from '../utils/async-handler.js';
 
 export const createProjectController = asyncHandler(
-  async (req: Request, res: Response) => {
+  async (req: Request<Record<string, string>, unknown, ProjectInsert>, res: Response) => {
     const project = await createProject(req.body);
 
     res.status(201).json({
@@ -44,6 +53,23 @@ export const getProjectByIdController = asyncHandler(
 
       return;
     }
+
+    res.status(200).json({
+      status: 'success',
+      data: project,
+    });
+  },
+);
+
+export const updateProjectController = asyncHandler(
+  async (
+    req: Request<{ projectId: string }, unknown, ProjectUpdate>,
+    res: Response,
+  ) => {
+    const project = await updateProject(
+      req.params.projectId,
+      req.body,
+    );
 
     res.status(200).json({
       status: 'success',

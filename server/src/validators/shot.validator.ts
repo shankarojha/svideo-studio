@@ -2,6 +2,10 @@ import { z } from 'zod';
 
 const uuidSchema = z.uuid('Invalid UUID');
 
+const videoModeSchema = z.enum(['fflf', 'i2v']);
+
+const positiveIntegerSchema = z.number().int().positive();
+
 export const createShotSchema = z.object({
     project_id: uuidSchema,
 
@@ -23,8 +27,17 @@ export const createShotSchema = z.object({
 
     duration_seconds: z
         .number()
+        .finite()
         .positive('Duration must be greater than 0')
         .optional(),
+
+    video_mode: videoModeSchema.nullable().optional(),
+
+    width: positiveIntegerSchema.nullable().optional(),
+
+    height: positiveIntegerSchema.nullable().optional(),
+
+    fps: positiveIntegerSchema.nullable().optional(),
 
     input_image_path: z
         .string()
@@ -77,8 +90,17 @@ export const updateShotSchema = z
 
         duration_seconds: z
             .number()
+            .finite()
             .positive('Duration must be greater than 0')
             .optional(),
+
+        video_mode: videoModeSchema.nullable().optional(),
+
+        width: positiveIntegerSchema.nullable().optional(),
+
+        height: positiveIntegerSchema.nullable().optional(),
+
+        fps: positiveIntegerSchema.nullable().optional(),
 
         input_image_path: z
             .string()
@@ -106,3 +128,7 @@ export const updateShotSchema = z
             message: 'At least one field is required',
         },
     );
+
+export type CreateShotInput = z.infer<typeof createShotSchema>;
+
+export type UpdateShotInput = z.infer<typeof updateShotSchema>;

@@ -2,6 +2,19 @@ import { z } from 'zod';
 
 const uuidSchema = z.uuid('Invalid UUID');
 
+const videoModeSchema = z.enum(['fflf', 'i2v']);
+
+const positiveIntegerSchema = z.number().int().positive();
+
+const positiveDurationSchema = z.number().finite().positive();
+
+const nullablePathSchema = (fieldName: string) => z
+    .string()
+    .trim()
+    .min(1, `${fieldName} cannot be empty`)
+    .nullable()
+    .optional();
+
 const generationStatusSchema = z.enum([
     'queued',
     'running',
@@ -37,6 +50,27 @@ export const createVideoGenerationSchema = z.object({
         .min(1, 'Last frame path cannot be empty')
         .nullable()
         .optional(),
+
+    generation_mode: videoModeSchema.optional(),
+
+    first_frame_path: nullablePathSchema('First frame path'),
+
+    target_last_frame_path: nullablePathSchema('Target last frame path'),
+
+    actual_last_frame_path: nullablePathSchema('Actual last frame path'),
+
+    target_last_frame_generation_id: z
+        .uuid('Invalid target last frame generation ID')
+        .nullable()
+        .optional(),
+
+    width: positiveIntegerSchema.nullable().optional(),
+
+    height: positiveIntegerSchema.nullable().optional(),
+
+    fps: positiveIntegerSchema.nullable().optional(),
+
+    duration_seconds: positiveDurationSchema.nullable().optional(),
 
     model_name: z
         .string()
@@ -94,6 +128,27 @@ export const updateVideoGenerationSchema = z
             .nullable()
             .optional(),
 
+        generation_mode: videoModeSchema.optional(),
+
+        first_frame_path: nullablePathSchema('First frame path'),
+
+        target_last_frame_path: nullablePathSchema('Target last frame path'),
+
+        actual_last_frame_path: nullablePathSchema('Actual last frame path'),
+
+        target_last_frame_generation_id: z
+            .uuid('Invalid target last frame generation ID')
+            .nullable()
+            .optional(),
+
+        width: positiveIntegerSchema.nullable().optional(),
+
+        height: positiveIntegerSchema.nullable().optional(),
+
+        fps: positiveIntegerSchema.nullable().optional(),
+
+        duration_seconds: positiveDurationSchema.nullable().optional(),
+
         queued_at: z
             .string()
             .datetime({ offset: true })
@@ -131,3 +186,9 @@ export const updateVideoGenerationSchema = z
             message: 'At least one field is required',
         },
     );
+
+export type CreateVideoGenerationInput =
+    z.infer<typeof createVideoGenerationSchema>;
+
+export type UpdateVideoGenerationInput =
+    z.infer<typeof updateVideoGenerationSchema>;

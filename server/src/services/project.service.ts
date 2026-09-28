@@ -3,10 +3,8 @@ import { AppError } from '../utils/app-error.js';
 import type {
   Project,
   ProjectInsert,
+  ProjectUpdate,
 } from '../types/project.types.js';
-import type {
-  CreateProjectInput,
-} from '../validators/project.validator.js';
 
 export const createProject = async (
   input: ProjectInsert,
@@ -112,4 +110,29 @@ export const getProjectById = async (
       500,
     );
   }
+};
+
+export const updateProject = async (
+  projectId: string,
+  input: ProjectUpdate,
+): Promise<Project> => {
+  const { data, error } = await supabase
+    .from('projects')
+    .update(input)
+    .eq('id', projectId)
+    .select()
+    .maybeSingle();
+
+  if (error) {
+    throw new AppError(
+      `Failed to update project: ${error.message}`,
+      500,
+    );
+  }
+
+  if (!data) {
+    throw new AppError('Project not found', 404);
+  }
+
+  return data;
 };

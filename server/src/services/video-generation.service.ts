@@ -33,7 +33,7 @@ export const createVideoGeneration = async (
 
         status: data.status ?? 'queued',
 
-        queued_at: data.queued_at ?? new Date().toISOString(),
+        queued_at: new Date().toISOString(),
     };
 
     const { data: generation, error } = await supabase

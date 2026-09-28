@@ -18,11 +18,11 @@ import { asyncHandler } from '../utils/async-handler.js';
 
 export const createShotController = asyncHandler(
     async (
-        req: Request,
+        req: Request<Record<string, string>, unknown, ShotInsert>,
         res: Response,
     ) => {
         const shot = await createShot(
-            req.body as ShotInsert,
+            req.body,
         );
 
         res.status(201).json({
@@ -79,12 +79,12 @@ export const getShotByIdController = asyncHandler(
 
 export const updateShotController = asyncHandler(
     async (
-        req: Request<{ shotId: string }>,
+        req: Request<{ shotId: string }, unknown, ShotUpdate>,
         res: Response,
     ) => {
         const shot = await updateShot(
             req.params.shotId,
-            req.body as ShotUpdate,
+            req.body,
         );
 
         res.status(200).json({

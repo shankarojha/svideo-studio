@@ -17,12 +17,12 @@ import { asyncHandler } from '../utils/async-handler.js';
 
 export const createVideoGenerationController = asyncHandler(
     async (
-        req: Request,
+        req: Request<Record<string, string>, unknown, VideoGenerationInsert>,
         res: Response,
     ) => {
         const generation =
             await createVideoGeneration(
-                req.body as VideoGenerationInsert,
+                req.body,
             );
 
         res.status(201).json({
@@ -84,13 +84,13 @@ export const getVideoGenerationByIdController =
 export const updateVideoGenerationController =
     asyncHandler(
         async (
-            req: Request<{ generationId: string }>,
+            req: Request<{ generationId: string }, unknown, VideoGenerationUpdate>,
             res: Response,
         ) => {
             const generation =
                 await updateVideoGeneration(
                     req.params.generationId,
-                    req.body as VideoGenerationUpdate,
+                req.body,
                 );
 
             res.status(200).json({

@@ -61,32 +61,132 @@ export type Database = {
           },
         ]
       }
+      image_generations: {
+        Row: {
+          comfyui_job_id: string | null
+          completed_at: string | null
+          created_at: string
+          error_message: string | null
+          generation_time_ms: number | null
+          height: number | null
+          id: string
+          input_image_path: string | null
+          model_name: string | null
+          negative_prompt: string | null
+          output_image_path: string | null
+          prompt: string
+          seed: number | null
+          shot_id: string
+          started_at: string | null
+          status: string
+          updated_at: string
+          width: number | null
+          workflow_path: string | null
+        }
+        Insert: {
+          comfyui_job_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          error_message?: string | null
+          generation_time_ms?: number | null
+          height?: number | null
+          id?: string
+          input_image_path?: string | null
+          model_name?: string | null
+          negative_prompt?: string | null
+          output_image_path?: string | null
+          prompt: string
+          seed?: number | null
+          shot_id: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          width?: number | null
+          workflow_path?: string | null
+        }
+        Update: {
+          comfyui_job_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          error_message?: string | null
+          generation_time_ms?: number | null
+          height?: number | null
+          id?: string
+          input_image_path?: string | null
+          model_name?: string | null
+          negative_prompt?: string | null
+          output_image_path?: string | null
+          prompt?: string
+          seed?: number | null
+          shot_id?: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          width?: number | null
+          workflow_path?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "image_generations_shot_id_fkey"
+            columns: ["shot_id"]
+            isOneToOne: false
+            referencedRelation: "shots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       projects: {
         Row: {
           created_at: string
+          default_duration_seconds: number | null
+          default_fps: number | null
+          default_height: number | null
+          default_video_mode: string
+          default_width: number | null
           description: string | null
           id: string
+          initial_reference_asset_id: string | null
           name: string
           status: string
           updated_at: string
         }
         Insert: {
           created_at?: string
+          default_duration_seconds?: number | null
+          default_fps?: number | null
+          default_height?: number | null
+          default_video_mode?: string
+          default_width?: number | null
           description?: string | null
           id?: string
+          initial_reference_asset_id?: string | null
           name: string
           status?: string
           updated_at?: string
         }
         Update: {
           created_at?: string
+          default_duration_seconds?: number | null
+          default_fps?: number | null
+          default_height?: number | null
+          default_video_mode?: string
+          default_width?: number | null
           description?: string | null
           id?: string
+          initial_reference_asset_id?: string | null
           name?: string
           status?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "projects_initial_reference_asset_id_fkey"
+            columns: ["initial_reference_asset_id"]
+            isOneToOne: false
+            referencedRelation: "reference_assets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reference_assets: {
         Row: {
@@ -204,6 +304,8 @@ export type Database = {
         Row: {
           created_at: string
           duration_seconds: number
+          fps: number | null
+          height: number | null
           id: string
           input_image_path: string | null
           last_frame_path: string | null
@@ -213,11 +315,15 @@ export type Database = {
           shot_number: number
           status: string
           updated_at: string
+          video_mode: string | null
           video_prompt: string | null
+          width: number | null
         }
         Insert: {
           created_at?: string
           duration_seconds?: number
+          fps?: number | null
+          height?: number | null
           id?: string
           input_image_path?: string | null
           last_frame_path?: string | null
@@ -227,11 +333,15 @@ export type Database = {
           shot_number: number
           status?: string
           updated_at?: string
+          video_mode?: string | null
           video_prompt?: string | null
+          width?: number | null
         }
         Update: {
           created_at?: string
           duration_seconds?: number
+          fps?: number | null
+          height?: number | null
           id?: string
           input_image_path?: string | null
           last_frame_path?: string | null
@@ -241,7 +351,9 @@ export type Database = {
           shot_number?: number
           status?: string
           updated_at?: string
+          video_mode?: string | null
           video_prompt?: string | null
+          width?: number | null
         }
         Relationships: [
           {
@@ -262,11 +374,17 @@ export type Database = {
       }
       video_generations: {
         Row: {
+          actual_last_frame_path: string | null
           comfyui_job_id: string | null
           completed_at: string | null
           created_at: string
+          duration_seconds: number | null
           error_message: string | null
+          first_frame_path: string | null
+          fps: number | null
+          generation_mode: string
           generation_time_ms: number | null
+          height: number | null
           id: string
           input_image_path: string | null
           last_frame_path: string | null
@@ -279,14 +397,23 @@ export type Database = {
           shot_id: string
           started_at: string | null
           status: string
+          target_last_frame_generation_id: string | null
+          target_last_frame_path: string | null
+          width: number | null
           workflow_path: string | null
         }
         Insert: {
+          actual_last_frame_path?: string | null
           comfyui_job_id?: string | null
           completed_at?: string | null
           created_at?: string
+          duration_seconds?: number | null
           error_message?: string | null
+          first_frame_path?: string | null
+          fps?: number | null
+          generation_mode?: string
           generation_time_ms?: number | null
+          height?: number | null
           id?: string
           input_image_path?: string | null
           last_frame_path?: string | null
@@ -299,14 +426,23 @@ export type Database = {
           shot_id: string
           started_at?: string | null
           status?: string
+          target_last_frame_generation_id?: string | null
+          target_last_frame_path?: string | null
+          width?: number | null
           workflow_path?: string | null
         }
         Update: {
+          actual_last_frame_path?: string | null
           comfyui_job_id?: string | null
           completed_at?: string | null
           created_at?: string
+          duration_seconds?: number | null
           error_message?: string | null
+          first_frame_path?: string | null
+          fps?: number | null
+          generation_mode?: string
           generation_time_ms?: number | null
+          height?: number | null
           id?: string
           input_image_path?: string | null
           last_frame_path?: string | null
@@ -319,6 +455,9 @@ export type Database = {
           shot_id?: string
           started_at?: string | null
           status?: string
+          target_last_frame_generation_id?: string | null
+          target_last_frame_path?: string | null
+          width?: number | null
           workflow_path?: string | null
         }
         Relationships: [
@@ -327,6 +466,13 @@ export type Database = {
             columns: ["shot_id"]
             isOneToOne: false
             referencedRelation: "shots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "video_generations_target_last_frame_generation_id_fkey"
+            columns: ["target_last_frame_generation_id"]
+            isOneToOne: false
+            referencedRelation: "image_generations"
             referencedColumns: ["id"]
           },
         ]
