@@ -8,12 +8,39 @@ import type {
 } from "./workflows/workflow.types.js";
 
 import type {
+    ComfyUIHistory,
+} from "./comfyui.types.js";
+
+import type {
     ComfyUIClient,
 } from "./comfyui.client.js";
+
+import {
+    resolveVideoOutput,
+} from "./comfyui.output.js";
+
+import type {
+    ResolvedComfyUIVideo,
+} from "./comfyui.output.js";
+
+import { getShotById } from "../shot.service.js";
+import {
+    updateVideoGeneration,
+} from "../video-generation.service.js";
+
+import {
+    VideoAssetService,
+} from "../video-asset.service.js";
+
+export interface VideoGenerationExecutionContext {
+    generationId: string;
+    shotId: string;
+}
 
 export class VideoGenerationExecutor {
     constructor(
         private readonly client: ComfyUIClient,
+        private readonly videoAssetService: VideoAssetService,
     ) { }
 
     async submitFFLF(
@@ -60,5 +87,142 @@ export class VideoGenerationExecutor {
             promptId: result.prompt_id,
             mode: "i2v",
         };
+    }
+
+    async executeFFLF(
+        input: FFLFWorkflowInput,
+        context: VideoGenerationExecutionContext,
+    ): Promise<{
+        promptId: string;
+        mode: "fflf";
+        history: ComfyUIHistory;
+        video: ResolvedComfyUIVideo;
+    }> {
+        const submission =
+            await this.submitFFLF(input);
+
+        try {
+            const history =
+                await this.client.waitForCompletion(
+                    submission.promptId,
+                );
+
+            const video =
+                resolveVideoOutput(
+                    history,
+                    submission.promptId,
+                );
+
+            const shot =
+                await getShotById(context.shotId);
+
+            if (!shot) {
+                throw new Error(
+                    `Shot ${context.shotId} was not found.`,
+                );
+            }
+
+            const savedVideo =
+                await this.videoAssetService.saveComfyUIVideo({
+                    projectId: shot.project_id,
+                    shotNumber: shot.shot_number,
+                    generationId: context.generationId,
+                    output: video,
+                });
+
+            await updateVideoGeneration(
+                context.generationId,
+                {
+                    output_video_path:
+                        savedVideo.relativePath,
+                },
+            );
+
+            return {
+                ...submission,
+                history,
+                video: {
+                    ...video,
+                    outputVideoPath:
+                        savedVideo.relativePath,
+                },
+            };
+        } finally {
+            await this.cleanupMemory();
+        }
+    }
+
+    async executeI2V(
+        input: I2VWorkflowInput,
+        context: VideoGenerationExecutionContext,
+    ): Promise<{
+        promptId: string;
+        mode: "i2v";
+        history: ComfyUIHistory;
+        video: ResolvedComfyUIVideo;
+    }> {
+        const submission =
+            await this.submitI2V(input);
+
+        try {
+            const history =
+                await this.client.waitForCompletion(
+                    submission.promptId,
+                );
+
+            const video =
+                resolveVideoOutput(
+                    history,
+                    submission.promptId,
+                );
+
+            const shot =
+                await getShotById(context.shotId);
+
+            if (!shot) {
+                throw new Error(
+                    `Shot ${context.shotId} was not found.`,
+                );
+            }
+
+            const savedVideo =
+                await this.videoAssetService.saveComfyUIVideo({
+                    projectId: shot.project_id,
+                    shotNumber: shot.shot_number,
+                    generationId: context.generationId,
+                    output: video,
+                });
+
+            await updateVideoGeneration(
+                context.generationId,
+                {
+                    output_video_path:
+                        savedVideo.relativePath,
+                },
+            );
+
+            return {
+                ...submission,
+                history,
+                video: {
+                    ...video,
+                    outputVideoPath:
+                        savedVideo.relativePath
+                }
+            };
+        } finally {
+            await this.cleanupMemory();
+        }
+    }
+
+    private async cleanupMemory(): Promise<void> {
+        try {
+            await this.client.freeMemory();
+        } catch (error) {
+            console.warn(
+                "ComfyUI memory cleanup failed after video generation.",
+                error,
+            );
+        }
     }
 }

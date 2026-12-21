@@ -1,0 +1,197 @@
+{
+  "1": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "ltxv-2b-0.9.8-distilled.safetensors"
+    },
+    "_meta": {
+      "title": "Load LTX-Video 2B Distilled Checkpoint"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "t5xxl_fp8_e4m3fn.safetensors",
+      "type": "ltxv",
+      "device": "default"
+    },
+    "_meta": {
+      "title": "Load T5-XXL Text Encoder"
+    }
+  },
+  "3": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "A dark mountain road at night, cold mist drifting between the trees, cinematic folk horror atmosphere, slow camera push.",
+      "clip": ["2", 0]
+    },
+    "_meta": {
+      "title": "Positive Prompt"
+    }
+  },
+  "4": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "low quality, worst quality, deformed, distorted, disfigured, motion smear, motion artifacts, fused fingers, bad anatomy, weird hand, ugly",
+      "clip": ["2", 0]
+    },
+    "_meta": {
+      "title": "Negative Prompt"
+    }
+  },
+  "5": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "shot-001-first.png"
+    },
+    "_meta": {
+      "title": "Load First Frame"
+    }
+  },
+  "6": {
+    "class_type": "LTXVPreprocess",
+    "inputs": {
+      "image": ["5", 0],
+      "img_compression": 12
+    },
+    "_meta": {
+      "title": "Preprocess First Frame"
+    }
+  },
+  "7": {
+    "class_type": "LTXVConditioning",
+    "inputs": {
+      "positive": ["3", 0],
+      "negative": ["4", 0],
+      "frame_rate": 24
+    },
+    "_meta": {
+      "title": "LTXV Conditioning"
+    }
+  },
+  "8": {
+    "class_type": "LTXVImgToVideo",
+    "inputs": {
+      "positive": ["7", 0],
+      "negative": ["7", 1],
+      "vae": ["1", 2],
+      "image": ["6", 0],
+      "width": 768,
+      "height": 512,
+      "length": 73,
+      "batch_size": 1,
+      "strength": 1.0
+    },
+    "_meta": {
+      "title": "LTXV Image to Video (First Frame)"
+    }
+  },
+  "12": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "shot-001-target-last.png"
+    },
+    "_meta": {
+      "title": "Load Last Frame"
+    }
+  },
+  "13": {
+    "class_type": "LTXVPreprocess",
+    "inputs": {
+      "image": ["12", 0],
+      "img_compression": 12
+    },
+    "_meta": {
+      "title": "Preprocess Last Frame"
+    }
+  },
+  "14": {
+    "class_type": "LTXVAddGuide",
+    "inputs": {
+      "positive": ["8", 0],
+      "negative": ["8", 1],
+      "vae": ["1", 2],
+      "latent": ["8", 2],
+      "image": ["13", 0],
+      "frame_idx": -1,
+      "strength": 1.0
+    },
+    "_meta": {
+      "title": "LTXV Add Last Frame Guide"
+    }
+  },
+  "16": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+      "sampler_name": "euler"
+    },
+    "_meta": {
+      "title": "Select Euler Sampler"
+    }
+  },
+  "17": {
+    "class_type": "ManualSigmas",
+    "inputs": {
+      "sigmas": "1.0, 0.9937, 0.9875, 0.9812, 0.9750, 0.9094, 0.7250, 0.4219, 0.0"
+    },
+    "_meta": {
+      "title": "LTXV 0.9.8 Distilled Sigmas"
+    }
+  },
+  "9": {
+    "class_type": "SamplerCustom",
+    "inputs": {
+      "add_noise": true,
+      "noise_seed": 123456789,
+      "cfg": 1.0,
+      "model": ["1", 0],
+      "positive": ["14", 0],
+      "negative": ["14", 1],
+      "sampler": ["16", 0],
+      "sigmas": ["17", 0],
+      "latent_image": ["14", 2]
+    },
+    "_meta": {
+      "title": "SamplerCustom (Distilled 8-step)"
+    }
+  },
+  "15": {
+    "class_type": "LTXVCropGuides",
+    "inputs": {
+      "positive": ["14", 0],
+      "negative": ["14", 1],
+      "latent": ["9", 0]
+    },
+    "_meta": {
+      "title": "LTXV Crop Guides"
+    }
+  },
+  "10": {
+    "class_type": "VAEDecodeTiled",
+    "inputs": {
+      "samples": ["15", 2],
+      "vae": ["1", 2],
+      "tile_size": 512,
+      "overlap": 64,
+      "temporal_size": 64,
+      "temporal_overlap": 8
+    },
+    "_meta": {
+      "title": "VAE Decode (Tiled)"
+    }
+  },
+  "11": {
+    "class_type": "PixaromaSaveMp4",
+    "inputs": {
+      "fps": 24,
+      "filename_prefix": "LTXV_FFLF",
+      "save_mode": "save",
+      "trim_to_audio": false,
+      "audio_fade_ms": 0,
+      "video_frames": ["10", 0]
+    },
+    "_meta": {
+      "title": "Save MP4"
+    }
+  }
+}

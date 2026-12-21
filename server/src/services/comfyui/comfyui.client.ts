@@ -40,6 +40,26 @@ export class ComfyUIClient {
     });
   }
 
+  async getObjectInfo(
+    nodeClass?: string,
+  ): Promise<Record<string, unknown>> {
+    const suffix = nodeClass
+      ? `/${encodeURIComponent(nodeClass)}`
+      : "";
+    return this.request<Record<string, unknown>>({
+      method: "GET",
+      url: `/object_info${suffix}`,
+    });
+  }
+
+  async interrupt(): Promise<void> {
+    await this.request<unknown>({
+      method: "POST",
+      url: "/interrupt",
+      data: {},
+    });
+  }
+
   async uploadImage(
     filePath: string,
     options?: {
@@ -108,7 +128,7 @@ export class ComfyUIClient {
     });
   }
 
-  async getImage(
+  async getView(
     params: ComfyUIViewParams,
   ): Promise<Buffer> {
     try {
@@ -128,7 +148,7 @@ export class ComfyUIClient {
 
   async waitForCompletion(
     promptId: string,
-    options?: ComfyUIWaitOptions,
+    options?: ComfyUIWaitOptions & { signal?: AbortSignal },
   ): Promise<ComfyUIHistory> {
     const pollIntervalMs =
       options?.pollIntervalMs ??
@@ -141,6 +161,21 @@ export class ComfyUIClient {
     const startedAt = Date.now();
 
     while (Date.now() - startedAt < timeoutMs) {
+      if (options?.signal?.aborted) {
+        try {
+          await this.interrupt();
+        } catch {
+          // Best-effort ComfyUI interrupt on cancellation.
+        }
+        throw new ComfyUIError(
+          `ComfyUI prompt ${promptId} was cancelled`,
+          {
+            endpoint: `/history/${promptId}`,
+            promptId,
+          },
+        );
+      }
+
       const history = await this.getHistory(promptId);
 
       const execution = history[promptId];
@@ -284,6 +319,13 @@ export class ComfyUIClient {
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => {
       setTimeout(resolve, ms);
+    });
+  }
+
+  async freeMemory(): Promise<void> {
+    await this.http.post("/free", {
+      unload_models: true,
+      free_memory: true,
     });
   }
 }

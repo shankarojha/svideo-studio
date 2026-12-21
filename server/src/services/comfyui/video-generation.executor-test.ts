@@ -5,6 +5,9 @@ import {
 import {
     VideoGenerationExecutor,
 } from "./video-generation.executor.js";
+import path from "node:path";
+
+import { VideoAssetService } from "../video-asset.service.js";
 
 const client = new ComfyUIClient({
     baseUrl: "http://127.0.0.1:8188",
@@ -12,8 +15,18 @@ const client = new ComfyUIClient({
     timeoutMs: 600000,
 });
 
-const executor =
-    new VideoGenerationExecutor(client);
+const videoAssetService = new VideoAssetService(
+    client,
+    path.resolve(
+        process.cwd(),
+        "storage",
+    ),
+);
+
+const executor = new VideoGenerationExecutor(
+    client,
+    videoAssetService,
+);
 
 console.log(
     "Submitting I2V workflow to ComfyUI...",
@@ -25,10 +38,10 @@ try {
             mode: "i2v",
 
             prompt:
-                "A dark mountain road at night, cold mist drifting between the trees, cinematic folk horror atmosphere.",
+                "Animate the existing image where a shadow of a woman passes by the deer",
 
             firstFrame: {
-                filename: "mface.png",
+                filename: "dowhill_1_LF.png",
                 type: "input",
             },
 

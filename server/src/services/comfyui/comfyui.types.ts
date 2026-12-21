@@ -28,23 +28,46 @@ export interface ComfyUIHistory {
   };
 }
 
+// export interface ComfyUIOutput {
+//   images?: ComfyUIImage[];
+//   gifs?: ComfyUIImage[];
+//   videos?: ComfyUIVideo[];
+//   audio?: unknown[];
+// }
+
 export interface ComfyUIOutput {
   images?: ComfyUIImage[];
   gifs?: ComfyUIImage[];
   videos?: ComfyUIVideo[];
+  pixaroma_videos?: ComfyUIVideo[];
   audio?: unknown[];
+  [key: string]: unknown;
 }
+
+// export interface ComfyUIImage {
+//   filename: string;
+//   subfolder: string;
+//   type: string;
+// }
+
+// export interface ComfyUIVideo {
+//   filename: string;
+//   subfolder: string;
+//   type: string;
+// }
 
 export interface ComfyUIImage {
   filename: string;
   subfolder: string;
   type: string;
+  format?: string;
 }
 
 export interface ComfyUIVideo {
   filename: string;
   subfolder: string;
   type: string;
+  format?: string;
 }
 
 export interface ComfyUIUploadResponse {

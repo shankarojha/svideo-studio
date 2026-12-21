@@ -14,6 +14,65 @@ export type Database = {
   }
   public: {
     Tables: {
+      audio_generations: {
+        Row: {
+          audio_type: string
+          completed_at: string | null
+          created_at: string
+          duration_ms: number | null
+          error_message: string | null
+          file_path: string | null
+          id: string
+          model_config: Json | null
+          model_name: string
+          prompt: string
+          shot_id: string
+          started_at: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          audio_type: string
+          completed_at?: string | null
+          created_at?: string
+          duration_ms?: number | null
+          error_message?: string | null
+          file_path?: string | null
+          id?: string
+          model_config?: Json | null
+          model_name: string
+          prompt: string
+          shot_id: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          audio_type?: string
+          completed_at?: string | null
+          created_at?: string
+          duration_ms?: number | null
+          error_message?: string | null
+          file_path?: string | null
+          id?: string
+          model_config?: Json | null
+          model_name?: string
+          prompt?: string
+          shot_id?: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audio_generations_shot_id_fkey"
+            columns: ["shot_id"]
+            isOneToOne: false
+            referencedRelation: "shots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       final_videos: {
         Row: {
           created_at: string
@@ -63,69 +122,94 @@ export type Database = {
       }
       image_generations: {
         Row: {
+          cfg_scale: number | null
           comfyui_job_id: string | null
           completed_at: string | null
           created_at: string
           error_message: string | null
+          frame_type: string
           generation_time_ms: number | null
           height: number | null
           id: string
           input_image_path: string | null
+          is_active: boolean
+          is_approved: boolean
           model_name: string | null
           negative_prompt: string | null
           output_image_path: string | null
+          project_id: string | null
           prompt: string
           seed: number | null
           shot_id: string
           started_at: string | null
           status: string
+          steps: number | null
           updated_at: string
           width: number | null
           workflow_path: string | null
         }
         Insert: {
+          cfg_scale?: number | null
           comfyui_job_id?: string | null
           completed_at?: string | null
           created_at?: string
           error_message?: string | null
+          frame_type?: string
           generation_time_ms?: number | null
           height?: number | null
           id?: string
           input_image_path?: string | null
+          is_active?: boolean
+          is_approved?: boolean
           model_name?: string | null
           negative_prompt?: string | null
           output_image_path?: string | null
+          project_id?: string | null
           prompt: string
           seed?: number | null
           shot_id: string
           started_at?: string | null
           status?: string
+          steps?: number | null
           updated_at?: string
           width?: number | null
           workflow_path?: string | null
         }
         Update: {
+          cfg_scale?: number | null
           comfyui_job_id?: string | null
           completed_at?: string | null
           created_at?: string
           error_message?: string | null
+          frame_type?: string
           generation_time_ms?: number | null
           height?: number | null
           id?: string
           input_image_path?: string | null
+          is_active?: boolean
+          is_approved?: boolean
           model_name?: string | null
           negative_prompt?: string | null
           output_image_path?: string | null
+          project_id?: string | null
           prompt?: string
           seed?: number | null
           shot_id?: string
           started_at?: string | null
           status?: string
+          steps?: number | null
           updated_at?: string
           width?: number | null
           workflow_path?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "image_generations_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "image_generations_shot_id_fkey"
             columns: ["shot_id"]
@@ -302,16 +386,43 @@ export type Database = {
       }
       shots: {
         Row: {
+          active_first_frame_generation_id: string | null
+          active_last_frame_generation_id: string | null
+          ambience_prompt: string | null
+          ambience_volume: number
+          audio_volume: number
           created_at: string
+          dialogue_speed: number
+          dialogue_text: string | null
+          dialogue_voice: string | null
+          dialogue_volume: number
           duration_seconds: number
+          first_frame_prompt: string | null
           fps: number | null
+          generate_ambience: boolean
+          generate_dialogue: boolean
+          generate_frames: boolean
+          generate_music: boolean
+          generate_sfx: boolean
           height: number | null
           id: string
+          image_cfg_scale: number | null
+          image_height: number | null
+          image_model_name: string | null
+          image_negative_prompt: string | null
+          image_seed: number | null
+          image_steps: number | null
+          image_width: number | null
           input_image_path: string | null
           last_frame_path: string | null
+          last_frame_prompt: string | null
+          music_prompt: string | null
+          music_volume: number
           negative_prompt: string | null
           project_id: string
           selected_video_generation_id: string | null
+          sfx_prompt: string | null
+          sfx_volume: number
           shot_number: number
           status: string
           updated_at: string
@@ -320,16 +431,43 @@ export type Database = {
           width: number | null
         }
         Insert: {
+          active_first_frame_generation_id?: string | null
+          active_last_frame_generation_id?: string | null
+          ambience_prompt?: string | null
+          ambience_volume?: number
+          audio_volume?: number
           created_at?: string
+          dialogue_speed?: number
+          dialogue_text?: string | null
+          dialogue_voice?: string | null
+          dialogue_volume?: number
           duration_seconds?: number
+          first_frame_prompt?: string | null
           fps?: number | null
+          generate_ambience?: boolean
+          generate_dialogue?: boolean
+          generate_frames?: boolean
+          generate_music?: boolean
+          generate_sfx?: boolean
           height?: number | null
           id?: string
+          image_cfg_scale?: number | null
+          image_height?: number | null
+          image_model_name?: string | null
+          image_negative_prompt?: string | null
+          image_seed?: number | null
+          image_steps?: number | null
+          image_width?: number | null
           input_image_path?: string | null
           last_frame_path?: string | null
+          last_frame_prompt?: string | null
+          music_prompt?: string | null
+          music_volume?: number
           negative_prompt?: string | null
           project_id: string
           selected_video_generation_id?: string | null
+          sfx_prompt?: string | null
+          sfx_volume?: number
           shot_number: number
           status?: string
           updated_at?: string
@@ -338,16 +476,43 @@ export type Database = {
           width?: number | null
         }
         Update: {
+          active_first_frame_generation_id?: string | null
+          active_last_frame_generation_id?: string | null
+          ambience_prompt?: string | null
+          ambience_volume?: number
+          audio_volume?: number
           created_at?: string
+          dialogue_speed?: number
+          dialogue_text?: string | null
+          dialogue_voice?: string | null
+          dialogue_volume?: number
           duration_seconds?: number
+          first_frame_prompt?: string | null
           fps?: number | null
+          generate_ambience?: boolean
+          generate_dialogue?: boolean
+          generate_frames?: boolean
+          generate_music?: boolean
+          generate_sfx?: boolean
           height?: number | null
           id?: string
+          image_cfg_scale?: number | null
+          image_height?: number | null
+          image_model_name?: string | null
+          image_negative_prompt?: string | null
+          image_seed?: number | null
+          image_steps?: number | null
+          image_width?: number | null
           input_image_path?: string | null
           last_frame_path?: string | null
+          last_frame_prompt?: string | null
+          music_prompt?: string | null
+          music_volume?: number
           negative_prompt?: string | null
           project_id?: string
           selected_video_generation_id?: string | null
+          sfx_prompt?: string | null
+          sfx_volume?: number
           shot_number?: number
           status?: string
           updated_at?: string
