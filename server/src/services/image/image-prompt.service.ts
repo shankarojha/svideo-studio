@@ -4,8 +4,9 @@ import type {
 } from "./image.types.js";
 
 const DEFAULT_NEGATIVE_PROMPT =
-    "blurry, low quality, worst quality, deformed, distorted, disfigured, " +
-    "extra limbs, mutated hands, text, watermark, signature, inconsistent clothing, " +
+    "illustration, cartoon, anime, comic, 2d, cel shaded, digital painting, drawing, sketch, " +
+    "poster, border, black border, frame, blurry, low quality, worst quality, deformed, distorted, " +
+    "disfigured, extra limbs, mutated hands, text, watermark, signature, inconsistent clothing, " +
     "different character, sudden scene change, oversaturated";
 
 function compactClauses(parts: Array<string | null | undefined>): string {
@@ -27,20 +28,18 @@ export function buildContinuityFramePrompts(
     ctx: FramePromptContextInput,
 ): DerivedFramePromptPair {
     const sharedIdentity = compactClauses([
-        ctx.characterAppearance
-            ? `character: ${ctx.characterAppearance}`
-            : null,
+        ctx.characterAppearance ?? null,
         ctx.clothing ? `wearing ${ctx.clothing}` : null,
     ]);
 
     const sharedWorld = compactClauses([
-        ctx.environment ? `environment: ${ctx.environment}` : null,
-        ctx.sceneObjects ? `scene elements: ${ctx.sceneObjects}` : null,
-        ctx.weather ? `weather: ${ctx.weather}` : null,
-        ctx.lighting ? `lighting: ${ctx.lighting}` : null,
-        ctx.cameraPerspective ? `camera: ${ctx.cameraPerspective}` : null,
-        ctx.artDirection ? `style: ${ctx.artDirection}` : null,
-        ctx.colorGrading ? `color grading: ${ctx.colorGrading}` : null,
+        ctx.environment ?? null,
+        ctx.sceneObjects ?? null,
+        ctx.weather ?? null,
+        ctx.lighting ?? null,
+        ctx.cameraPerspective ?? null,
+        ctx.artDirection ?? null,
+        ctx.colorGrading ?? null,
     ]);
 
     const baseScene = ctx.sceneDescription.trim();

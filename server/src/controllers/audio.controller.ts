@@ -11,6 +11,7 @@ import {
 } from "../services/audio/index.js";
 import {
     cancelAudioGeneration,
+    generateShotSubtitles,
     generateSingleAudioTrack,
     getAudioSystemStatus,
     getShotAudioOverview,
@@ -143,12 +144,36 @@ export const mixShotAudioController = asyncHandler(
     },
 );
 
+export const generateShotSubtitlesController = asyncHandler(
+    async (
+        req: Request<
+            { shotId: string },
+            unknown,
+            { text?: string; durationMs?: number; offsetMs?: number }
+        >,
+        res: Response,
+    ) => {
+        const result = await generateShotSubtitles({
+            shotId: req.params.shotId,
+            ...req.body,
+        });
+        res.status(200).json({ status: "success", data: result });
+    },
+);
+
 export const muxShotAudioController = asyncHandler(
     async (
         req: Request<
             { shotId: string },
             unknown,
-            { videoPath?: string; audioPath?: string }
+            {
+                videoPath?: string;
+                audioPath?: string;
+                subtitlePath?: string;
+                subtitleMode?: "none" | "soft" | "burn";
+                subtitleLanguage?: string;
+                autoGenerateSubtitles?: boolean;
+            }
         >,
         res: Response,
     ) => {

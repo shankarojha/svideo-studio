@@ -39,6 +39,7 @@
     "noUncheckedSideEffectImports": true,
     "moduleDetection": "force",
     "skipLibCheck": true,
+    "preserveSymlinks": true,
     "moduleResolution": "NodeNext"
   }
 }

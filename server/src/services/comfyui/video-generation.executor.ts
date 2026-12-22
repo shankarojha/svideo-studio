@@ -1,6 +1,8 @@
 import {
     videoWorkflowRegistry,
+    Wan2214BI2VAdapter,
     Wan22TI2V5BAdapter,
+    type Wan2214BI2VInput,
     type Wan22TI2V5BInput,
 } from "./workflows/index.js";
 
@@ -248,6 +250,65 @@ export class VideoGenerationExecutor {
         video: ResolvedComfyUIVideo;
     }> {
         const submission = await this.submitWan22(input, availableLoras);
+
+        try {
+            const history = await this.client.waitForCompletion(submission.promptId);
+            const video = resolveVideoOutput(history, submission.promptId);
+            const shot = await getShotById(context.shotId);
+
+            if (!shot) {
+                throw new Error(`Shot ${context.shotId} was not found.`);
+            }
+
+            const savedVideo = await this.videoAssetService.saveComfyUIVideo({
+                projectId: shot.project_id,
+                shotNumber: shot.shot_number,
+                generationId: context.generationId,
+                output: video,
+            });
+
+            await updateVideoGeneration(context.generationId, {
+                output_video_path: savedVideo.relativePath,
+            });
+
+            return {
+                ...submission,
+                history,
+                video: {
+                    ...video,
+                    outputVideoPath: savedVideo.relativePath,
+                },
+            };
+        } finally {
+            await this.cleanupMemory();
+        }
+    }
+
+    async submitWan2214B(
+        input: Wan2214BI2VInput,
+    ): Promise<{
+        promptId: string;
+        mode: "i2v" | "fflf";
+    }> {
+        const adapter = new Wan2214BI2VAdapter();
+        const prepared = adapter.prepare(input);
+        const result = await this.client.queuePrompt(prepared.request);
+        return {
+            promptId: result.prompt_id,
+            mode: input.mode,
+        };
+    }
+
+    async executeWan2214B(
+        input: Wan2214BI2VInput,
+        context: VideoGenerationExecutionContext,
+    ): Promise<{
+        promptId: string;
+        mode: "i2v" | "fflf";
+        history: ComfyUIHistory;
+        video: ResolvedComfyUIVideo;
+    }> {
+        const submission = await this.submitWan2214B(input);
 
         try {
             const history = await this.client.waitForCompletion(submission.promptId);

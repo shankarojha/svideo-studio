@@ -1,0 +1,11 @@
+1
+00:00:00,000 --> 00:00:01,593
+The storm is rising fast.
+
+2
+00:00:01,593 --> 00:00:04,397
+Keep the lantern steady—we have to reach the
+
+3
+00:00:04,397 --> 00:00:07,200
+lighthouse door before the next wave breaks.

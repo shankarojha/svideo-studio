@@ -23,6 +23,9 @@ export interface MuxAudioWithVideoOptions {
     videoPath: string;
     audioPath: string;
     outputPath: string;
+    subtitlePath?: string | undefined;
+    subtitleMode?: "none" | "soft" | "burn" | undefined;
+    subtitleLanguage?: string | undefined;
 }
 
 export class AudioMixerService {
@@ -168,8 +171,8 @@ export class AudioMixerService {
     }
 
     /**
-     * Combines an audio mix with a video file using stream copy (-c:v copy)
-     * so original video quality is preserved with zero re-encoding.
+     * Combines an audio mix with a video file, optionally adding soft or burned-in subtitles.
+     * Uses stream copy (-c:v copy) unless burned-in subtitles are explicitly requested.
      * Writes atomically to a temp file so failures never corrupt the source video.
      */
     async muxWithVideo(options: MuxAudioWithVideoOptions): Promise<{
@@ -179,34 +182,99 @@ export class AudioMixerService {
         const videoPath = path.resolve(options.videoPath);
         const audioPath = path.resolve(options.audioPath);
         const outputPath = path.resolve(options.outputPath);
+        const subtitleMode = options.subtitleMode ?? "none";
+        const subtitlePath =
+            options.subtitlePath && subtitleMode !== "none"
+                ? path.resolve(options.subtitlePath)
+                : undefined;
+        const subtitleLang = options.subtitleLanguage ?? "hin";
 
         await mkdir(path.dirname(outputPath), { recursive: true });
         const tmpOutput = `${outputPath}.tmp.mp4`;
 
+        const args: string[] = ["-y", "-i", videoPath, "-i", audioPath];
+
+        if (subtitlePath && subtitleMode === "soft") {
+            args.push(
+                "-i",
+                subtitlePath,
+                "-map",
+                "0:v:0",
+                "-map",
+                "1:a:0",
+                "-map",
+                "2:s:0",
+                "-c:v",
+                "copy",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-c:s",
+                "mov_text",
+                `-metadata:s:s:0`,
+                `language=${subtitleLang}`,
+            );
+        } else if (subtitlePath && subtitleMode === "burn") {
+            // Escape special characters for ffmpeg's subtitles filtergraph option
+            const escapedSubPath = subtitlePath
+                .replace(/\\/g, "\\\\")
+                .replace(/:/g, "\\:")
+                .replace(/'/g, "\\'");
+            args.push(
+                "-vf",
+                `subtitles=${escapedSubPath}:force_style='FontSize=20,Outline=2'`,
+                "-map",
+                "0:v:0",
+                "-map",
+                "1:a:0",
+                "-c:v",
+                "libx264",
+                "-crf",
+                "18",
+                "-preset",
+                "medium",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+            );
+        } else {
+            args.push(
+                "-map",
+                "0:v:0",
+                "-map",
+                "1:a:0",
+                "-c:v",
+                "copy",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+            );
+        }
+
+        const videoDurationMs = await this.probeDurationMs(videoPath);
+        const videoDurationSec = Math.max(0.1, videoDurationMs / 1000);
+
+        if (subtitlePath && subtitleMode === "soft") {
+            args.push(
+                "-t",
+                videoDurationSec.toFixed(3),
+                "-movflags",
+                "+faststart",
+                tmpOutput,
+            );
+        } else {
+            args.push("-shortest", "-movflags", "+faststart", tmpOutput);
+        }
+
         try {
             await runSubprocess({
                 command: this.ffmpegBin,
-                args: [
-                    "-y",
-                    "-i",
-                    videoPath,
-                    "-i",
-                    audioPath,
-                    "-map",
-                    "0:v:0",
-                    "-map",
-                    "1:a:0",
-                    "-c:v",
-                    "copy",
-                    "-c:a",
-                    "aac",
-                    "-b:a",
-                    "192k",
-                    "-shortest",
-                    "-movflags",
-                    "+faststart",
-                    tmpOutput,
-                ],
+                args,
                 label: "ffmpeg mux",
             });
 

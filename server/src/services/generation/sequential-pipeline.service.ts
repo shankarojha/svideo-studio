@@ -3,9 +3,13 @@ import path from "node:path";
 
 import { imageConfig } from "../../config/image.js";
 import { wanConfig } from "../../config/wan.js";
+import { wan14bConfig } from "../../config/wan14b.js";
 import { AppError } from "../../utils/app-error.js";
 import { comfyUIClient } from "../comfyui/comfyui.instance.js";
 import { VideoGenerationExecutor } from "../comfyui/video-generation.executor.js";
+import {
+    discoverWan14BCapabilities,
+} from "../comfyui/workflows/wan22-14b-i2v.adapter.js";
 import {
     discoverWanCapabilities,
     filterWanCompatibleLoras,
@@ -26,7 +30,21 @@ import {
     getShotImageOverview,
 } from "../image/image-generation.service.js";
 
-export type VideoModelChoice = "ltxv" | "wan22_ti2v_5b";
+export type VideoModelChoice = "ltxv" | "wan22_ti2v_5b" | "wan22_14b_i2v";
+
+export interface Wan14BGenerationOverrides {
+    mode?: "i2v" | "fflf";
+    negativePrompt?: string;
+    width?: number;
+    height?: number;
+    frames?: number;
+    fps?: number;
+    steps?: number;
+    cfg?: number;
+    samplerName?: string;
+    scheduler?: string;
+    shift?: number;
+}
 
 export interface WanGenerationOverrides {
     mode?: "t2v" | "i2v";
@@ -50,8 +68,9 @@ const videoExecutor = new VideoGenerationExecutor(
 );
 
 export async function getVideoSystemStatus() {
-    const [wanCaps, memory] = await Promise.all([
+    const [wanCaps, wan14bCaps, memory] = await Promise.all([
         discoverWanCapabilities(comfyUIClient),
+        discoverWan14BCapabilities(comfyUIClient),
         modelLifecycleManager.captureMemorySnapshot(),
     ]);
 
@@ -76,7 +95,7 @@ export async function getVideoSystemStatus() {
 
     return {
         comfyuiReachable: wanCaps.comfyuiReachable,
-        defaultModel: "ltxv" as VideoModelChoice,
+        defaultModel: "wan22_ti2v_5b" as VideoModelChoice,
         lifecycle: modelLifecycleManager.getState(),
         memory,
         models: [
@@ -110,6 +129,28 @@ export async function getVideoSystemStatus() {
                     shift: wanConfig.defaultShift,
                 },
             },
+            {
+                id: "wan22_14b_i2v" as VideoModelChoice,
+                label: "Wan 2.2 14B I2V (Experimental — Q4_K_M)",
+                modes: ["i2v", "fflf"],
+                available:
+                    wan14bCaps.comfyuiReachable &&
+                    wan14bCaps.missingRequirements.length === 0,
+                supportsLoras: false,
+                estimatedVramGb: "~10.5 GB expert + UMT5 offload (High RAM/Swap)",
+                missingRequirements: wan14bCaps.missingRequirements,
+                defaults: {
+                    width: wan14bConfig.defaultWidth,
+                    height: wan14bConfig.defaultHeight,
+                    frames: wan14bConfig.defaultFrames,
+                    fps: wan14bConfig.defaultFps,
+                    steps: wan14bConfig.defaultSteps,
+                    cfg: wan14bConfig.defaultCfg,
+                    samplerName: wan14bConfig.defaultSampler,
+                    scheduler: wan14bConfig.defaultScheduler,
+                    shift: wan14bConfig.defaultShift,
+                },
+            },
         ],
         installedLorasAll: wanCaps.installedLoras,
         compatibleWanLoras,
@@ -122,6 +163,7 @@ export interface RunSequentialShotPipelineOptions {
     runVideo?: boolean;
     videoModel?: VideoModelChoice;
     wanOptions?: WanGenerationOverrides;
+    wan14bOptions?: Wan14BGenerationOverrides;
     audioStages?: AudioTrackType[];
     mixAudio?: boolean;
     muxAudioWithVideo?: boolean;
@@ -182,7 +224,7 @@ export async function runSequentialShotPipeline(
     // ------------------------------------------------------------------
     let videoResult: unknown = null;
     if (options.runVideo !== false) {
-        const videoModel: VideoModelChoice = options.videoModel ?? "ltxv";
+        const videoModel: VideoModelChoice = options.videoModel ?? "wan22_ti2v_5b";
         const prompt = (
             options.promptOverride ??
             refreshedShot.video_prompt ??
@@ -200,7 +242,171 @@ export async function runSequentialShotPipeline(
             await modelLifecycleManager.assertComfyUIGpuReady();
         }
 
-        if (videoModel === "wan22_ti2v_5b") {
+        if (videoModel === "wan22_14b_i2v") {
+            const wan14bMode: "i2v" | "fflf" =
+                options.wan14bOptions?.mode ??
+                (project?.default_video_mode === "fflf" && refreshedShot.last_frame_path
+                    ? "fflf"
+                    : "i2v");
+
+            if (!refreshedShot.input_image_path) {
+                throw new AppError(
+                    "Wan 2.2 14B I2V requires a first frame image (input_image_path).",
+                    400,
+                );
+            }
+
+            const firstFrameAbs = path.resolve(
+                imageConfig.storageRoot,
+                refreshedShot.input_image_path,
+            );
+            if (!fs.existsSync(firstFrameAbs)) {
+                throw new AppError(
+                    `First frame file missing on disk: ${refreshedShot.input_image_path}`,
+                    404,
+                );
+            }
+
+            let lastFrameAbs: string | null = null;
+            if (wan14bMode === "fflf") {
+                if (!refreshedShot.last_frame_path) {
+                    throw new AppError(
+                        "Wan 2.2 14B FFLF mode requires a last frame image (last_frame_path).",
+                        400,
+                    );
+                }
+                lastFrameAbs = path.resolve(
+                    imageConfig.storageRoot,
+                    refreshedShot.last_frame_path,
+                );
+                if (!fs.existsSync(lastFrameAbs)) {
+                    throw new AppError(
+                        `Last frame file missing on disk: ${refreshedShot.last_frame_path}`,
+                        404,
+                    );
+                }
+            }
+
+            const caps14b = await discoverWan14BCapabilities(comfyUIClient);
+            if (caps14b.missingRequirements.length > 0) {
+                throw new AppError(
+                    `Wan 2.2 14B I2V is missing required components: ${caps14b.missingRequirements.join("; ")}`,
+                    400,
+                );
+            }
+
+            const width = options.wan14bOptions?.width ?? wan14bConfig.defaultWidth;
+            const height = options.wan14bOptions?.height ?? wan14bConfig.defaultHeight;
+            const fps = options.wan14bOptions?.fps ?? wan14bConfig.defaultFps;
+            const frames = options.wan14bOptions?.frames ?? wan14bConfig.defaultFrames;
+            const durationSeconds = Math.max(1, Number(((frames - 1) / fps).toFixed(2)));
+
+            const videoGen = await createVideoGeneration({
+                shot_id: refreshedShot.id,
+                prompt,
+                negative_prompt:
+                    options.wan14bOptions?.negativePrompt ??
+                    refreshedShot.negative_prompt ??
+                    null,
+                generation_mode: wan14bMode,
+                first_frame_path: refreshedShot.input_image_path,
+                target_last_frame_path:
+                    wan14bMode === "fflf" ? refreshedShot.last_frame_path : null,
+                width,
+                height,
+                fps,
+                duration_seconds: durationSeconds,
+                model_name: `wan22_14b_i2v:${wan14bConfig.highNoiseGgufModel}`,
+                workflow_path: "wan22-14b-i2v-api.json",
+                seed: options.videoSeed ?? null,
+                status: "queued",
+            });
+
+            try {
+                await updateVideoGeneration(videoGen.id, {
+                    status: "running",
+                    started_at: new Date().toISOString(),
+                });
+
+                const startedAt = Date.now();
+                const execution = await modelLifecycleManager.runExclusive(
+                    "wan22_14b_i2v",
+                    videoGen.id,
+                    async () => {
+                        const uploadedFirst = await comfyUIClient.uploadImage(
+                            firstFrameAbs,
+                            { type: "input", overwrite: true },
+                        );
+                        let endImageFilename: string | undefined;
+                        if (wan14bMode === "fflf" && lastFrameAbs) {
+                            const uploadedLast = await comfyUIClient.uploadImage(
+                                lastFrameAbs,
+                                { type: "input", overwrite: true },
+                            );
+                            endImageFilename = uploadedLast.name;
+                        }
+
+                        const resolvedNegPrompt =
+                            options.wan14bOptions?.negativePrompt ??
+                            refreshedShot.negative_prompt ??
+                            undefined;
+
+                        return videoExecutor.executeWan2214B(
+                            {
+                                mode: wan14bMode,
+                                prompt,
+                                ...(resolvedNegPrompt
+                                    ? { negativePrompt: resolvedNegPrompt }
+                                    : {}),
+                                startImageFilename: uploadedFirst.name,
+                                ...(endImageFilename ? { endImageFilename } : {}),
+                                width,
+                                height,
+                                frames,
+                                fps,
+                                steps: options.wan14bOptions?.steps ?? wan14bConfig.defaultSteps,
+                                cfg: options.wan14bOptions?.cfg ?? wan14bConfig.defaultCfg,
+                                samplerName:
+                                    options.wan14bOptions?.samplerName ??
+                                    wan14bConfig.defaultSampler,
+                                scheduler:
+                                    options.wan14bOptions?.scheduler ??
+                                    wan14bConfig.defaultScheduler,
+                                shift: options.wan14bOptions?.shift ?? wan14bConfig.defaultShift,
+                                ...(options.videoSeed !== undefined
+                                    ? { seed: options.videoSeed }
+                                    : {}),
+                            },
+                            { generationId: videoGen.id, shotId: refreshedShot.id },
+                        );
+                    },
+                    { unloadAfter: true },
+                );
+
+                await updateVideoGeneration(videoGen.id, {
+                    status: "completed",
+                    comfyui_job_id: execution.promptId,
+                    completed_at: new Date().toISOString(),
+                    generation_time_ms: Date.now() - startedAt,
+                });
+
+                videoResult = {
+                    generationId: videoGen.id,
+                    model: "wan22_14b_i2v",
+                    mode: wan14bMode,
+                    promptId: execution.promptId,
+                    outputVideoPath: execution.video.outputVideoPath ?? null,
+                };
+            } catch (error) {
+                await updateVideoGeneration(videoGen.id, {
+                    status: "failed",
+                    error_message:
+                        error instanceof Error ? error.message : String(error),
+                    completed_at: new Date().toISOString(),
+                });
+                throw error;
+            }
+        } else if (videoModel === "wan22_ti2v_5b") {
             const wanMode: "t2v" | "i2v" =
                 options.wanOptions?.mode ??
                 (refreshedShot.input_image_path ? "i2v" : "t2v");

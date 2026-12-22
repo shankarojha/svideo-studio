@@ -73,7 +73,17 @@ export const mixAudioSchema = z.object({
         .optional(),
 });
 
+export const generateSubtitlesSchema = z.object({
+    text: z.string().trim().min(1).max(2000).optional(),
+    durationMs: z.number().finite().positive().optional(),
+    offsetMs: z.number().finite().min(0).optional(),
+});
+
 export const muxAudioSchema = z.object({
     videoPath: z.string().trim().min(1).optional(),
     audioPath: z.string().trim().min(1).optional(),
+    subtitlePath: z.string().trim().min(1).optional(),
+    subtitleMode: z.enum(["none", "soft", "burn"]).optional(),
+    subtitleLanguage: z.string().trim().min(2).max(8).optional(),
+    autoGenerateSubtitles: z.boolean().optional(),
 });

@@ -13,6 +13,7 @@ export type ManagedModelId =
     | "flux_schnell"
     | "ltxv"
     | "wan22_ti2v_5b"
+    | "wan22_14b_i2v"
     | "mmaudio"
     | "kokoro"
     | "acestep";

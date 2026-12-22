@@ -17,6 +17,7 @@ import {
     type AudioTrackType,
     type ShotAudioConfig,
 } from "./index.js";
+import { subtitleService, type SubtitleMode } from "./subtitle.service.js";
 
 export type AudioGenerationRow =
     Database["public"]["Tables"]["audio_generations"]["Row"];
@@ -377,10 +378,66 @@ export async function mixShotAudio(options: {
     };
 }
 
+export async function generateShotSubtitles(options: {
+    shotId: string;
+    text?: string;
+    durationMs?: number;
+    offsetMs?: number;
+}) {
+    const overview = await getShotAudioOverview(options.shotId);
+    const text = (options.text ?? overview.config.dialogueText ?? "").trim();
+    if (!text) {
+        throw new AppError(
+            "Dialogue text is empty. Enter dialogue text before generating subtitles.",
+            400,
+        );
+    }
+
+    const latestDialogue = overview.generations.find(
+        (g) => g.audio_type === "dialogue" && g.status === "completed",
+    );
+    const durationMs =
+        options.durationMs ??
+        latestDialogue?.duration_ms ??
+        (Number(overview.durationSeconds) || 5) * 1000;
+
+    const relativeDir = path.join(
+        "projects",
+        overview.projectId,
+        "shots",
+        String(overview.shotNumber),
+        "audio",
+    );
+    const absoluteDir = path.resolve(audioConfig.storageRoot, relativeDir);
+    const baseName = `subtitles-${Date.now()}`;
+
+    const generated = await subtitleService.generateSubtitles({
+        text,
+        durationMs,
+        offsetMs: options.offsetMs ?? 0,
+        outputDir: absoluteDir,
+        baseName,
+    });
+
+    return {
+        relativeSrtPath: path.join(relativeDir, `${baseName}.srt`),
+        relativeVttPath: path.join(relativeDir, `${baseName}.vtt`),
+        absoluteSrtPath: generated.srtPath,
+        absoluteVttPath: generated.vttPath,
+        srtContent: generated.srtContent,
+        vttContent: generated.vttContent,
+        cues: generated.cues,
+    };
+}
+
 export async function muxShotAudioWithVideo(options: {
     shotId: string;
     videoPath?: string;
     audioPath?: string;
+    subtitlePath?: string;
+    subtitleMode?: SubtitleMode;
+    subtitleLanguage?: string;
+    autoGenerateSubtitles?: boolean;
 }) {
     const overview = await getShotAudioOverview(options.shotId);
 
@@ -416,15 +473,41 @@ export async function muxShotAudioWithVideo(options: {
     );
     const absoluteFinalPath = path.resolve(audioConfig.storageRoot, relativeFinalPath);
 
+    const subtitleMode: SubtitleMode = options.subtitleMode ?? "none";
+    let resolvedSubtitlePath = options.subtitlePath
+        ? path.resolve(audioConfig.storageRoot, options.subtitlePath)
+        : undefined;
+    let relativeSubtitlePath = options.subtitlePath;
+
+    if (
+        subtitleMode !== "none" &&
+        !resolvedSubtitlePath &&
+        (options.autoGenerateSubtitles ?? true) &&
+        overview.config.dialogueText?.trim()
+    ) {
+        const subResult = await generateShotSubtitles({ shotId: options.shotId });
+        resolvedSubtitlePath = subResult.absoluteSrtPath;
+        relativeSubtitlePath = subResult.relativeSrtPath;
+    }
+
+    const inferredLang =
+        options.subtitleLanguage ??
+        (overview.config.dialogueVoice?.startsWith("h") ? "hin" : "eng");
+
     const muxed = await audioMixerService.muxWithVideo({
         videoPath: resolvedVideoPath,
         audioPath: resolvedAudioPath,
         outputPath: absoluteFinalPath,
+        subtitlePath: resolvedSubtitlePath,
+        subtitleMode,
+        subtitleLanguage: inferredLang,
     });
 
     return {
         relativePath: relativeFinalPath,
         absolutePath: muxed.outputPath,
         durationMs: muxed.durationMs,
+        subtitleMode,
+        relativeSubtitlePath,
     };
 }

@@ -4,6 +4,7 @@ import { validate } from "../middlewares/validation.middleware.js";
 import {
     cancelAudioGenerationController,
     generateAudioController,
+    generateShotSubtitlesController,
     getAudioStatusController,
     getAudioVoicesController,
     getShotAudioOverviewController,
@@ -15,6 +16,7 @@ import {
 } from "../controllers/audio.controller.js";
 import {
     generateAudioSchema,
+    generateSubtitlesSchema,
     generationIdParamSchema,
     mixAudioSchema,
     muxAudioSchema,
@@ -61,6 +63,13 @@ router.post(
     validate(shotIdParamSchema, "params"),
     validate(mixAudioSchema, "body"),
     mixShotAudioController,
+);
+
+router.post(
+    "/shots/:shotId/subtitles",
+    validate(shotIdParamSchema, "params"),
+    validate(generateSubtitlesSchema, "body"),
+    generateShotSubtitlesController,
 );
 
 router.post(

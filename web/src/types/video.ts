@@ -1,4 +1,4 @@
-export type VideoModelChoice = "ltxv" | "wan22_ti2v_5b";
+export type VideoModelChoice = "ltxv" | "wan22_ti2v_5b" | "wan22_14b_i2v";
 
 export interface WanCustomLoraSpec {
   enabled: boolean;

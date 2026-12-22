@@ -37,9 +37,22 @@ def main() -> int:
 
     try:
         import torch
-        import torchaudio
     except Exception as exc:
-        print(f"Missing PyTorch/torchaudio in MMAudio Python env: {exc}", file=sys.stderr)
+        print(f"Missing PyTorch in MMAudio Python env: {exc}", file=sys.stderr)
+        return 2
+
+    try:
+        import torchaudio  # type: ignore
+    except Exception:
+        torchaudio = None  # type: ignore
+
+    try:
+        import soundfile as sf  # type: ignore
+    except Exception:
+        sf = None  # type: ignore
+
+    if torchaudio is None and sf is None:
+        print("Neither torchaudio nor soundfile is installed in MMAudio Python env.", file=sys.stderr)
         return 2
 
     if args.require_gpu and not torch.cuda.is_available():
@@ -119,12 +132,31 @@ def main() -> int:
     rng.manual_seed(args.seed)
     fm = FlowMatching(min_sigma=0, inference_mode="euler", num_steps=args.steps)
 
+    def resolve_ext_ckpt(rel_or_abs: str | Path | None) -> Path | None:
+        if rel_or_abs is None:
+            return None
+        p = Path(rel_or_abs)
+        if p.is_file():
+            return p
+        bases = [repo_dir]
+        if args.model_dir:
+            bases.insert(0, Path(args.model_dir).resolve().parent)
+            bases.insert(0, Path(args.model_dir).resolve())
+        for base in bases:
+            cand1 = base / p
+            if cand1.is_file():
+                return cand1
+            cand2 = base / p.name
+            if cand2.is_file():
+                return cand2
+        return p
+
     feature_utils = FeaturesUtils(
-        tod_vae_ckpt=model_cfg.vae_path,
-        synchformer_ckpt=model_cfg.synchformer_ckpt,
+        tod_vae_ckpt=resolve_ext_ckpt(model_cfg.vae_path),
+        synchformer_ckpt=resolve_ext_ckpt(model_cfg.synchformer_ckpt),
         enable_conditions=True,
         mode=model_cfg.mode,
-        bigvgan_vocoder_ckpt=model_cfg.bigvgan_16k_path,
+        bigvgan_vocoder_ckpt=resolve_ext_ckpt(model_cfg.bigvgan_16k_path),
         need_vae_encoder=False,
     ).to(device, dtype).eval()
 
@@ -138,8 +170,8 @@ def main() -> int:
             print(f"Conditioning video not found: {vp}", file=sys.stderr)
             return 8
         video_info = load_video(vp, duration)
-        video_frames = video_info.clip_frames
-        sync_frames = video_info.sync_frames
+        video_frames = video_info.clip_frames.unsqueeze(0)
+        sync_frames = video_info.sync_frames.unsqueeze(0)
         duration = float(video_info.duration_sec)
 
     model_cfg.seq_cfg.duration = duration
@@ -149,22 +181,29 @@ def main() -> int:
         model_cfg.seq_cfg.sync_seq_len,
     )
 
-    audios = generate(
-        clip_frames=video_frames,
-        sync_frames=sync_frames,
-        text=[args.prompt],
-        negative_text=[args.negative_prompt] if args.negative_prompt else None,
-        feature_utils=feature_utils,
-        net=net,
-        fm=fm,
-        rng=rng,
-        cfg_strength=args.cfg_strength,
-    )
+    with torch.inference_mode():
+        audios = generate(
+            clip_video=video_frames,
+            sync_video=sync_frames,
+            text=[args.prompt],
+            negative_text=[args.negative_prompt] if args.negative_prompt else None,
+            feature_utils=feature_utils,
+            net=net,
+            fm=fm,
+            rng=rng,
+            cfg_strength=args.cfg_strength,
+        )
 
     audio = audios.float().cpu()[0]
     output_path = Path(args.output_path).resolve()
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    torchaudio.save(str(output_path), audio, model_cfg.seq_cfg.sampling_rate)
+    if torchaudio is not None:
+        torchaudio.save(str(output_path), audio, model_cfg.seq_cfg.sampling_rate)
+    else:
+        data = audio.numpy()
+        if data.ndim == 2:
+            data = data.T
+        sf.write(str(output_path), data, model_cfg.seq_cfg.sampling_rate)
 
     peak_vram_mb = (
         round(torch.cuda.max_memory_allocated() / (1024 * 1024), 1)

@@ -75,6 +75,22 @@ export interface AudioSystemStatus {
   bengaliSupported: boolean;
 }
 
+export type SubtitleMode = "none" | "soft" | "burn";
+
+export interface SubtitleCue {
+  startMs: number;
+  endMs: number;
+  text: string;
+}
+
+export interface GeneratedSubtitlesResult {
+  relativeSrtPath: string;
+  relativeVttPath: string;
+  srtContent: string;
+  vttContent: string;
+  cues: SubtitleCue[];
+}
+
 export interface ShotAudioOverview {
   shotId: string;
   projectId: string;

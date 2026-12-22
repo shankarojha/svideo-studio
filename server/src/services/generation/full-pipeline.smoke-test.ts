@@ -1,3 +1,4 @@
+import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -11,6 +12,7 @@ import {
     mmaudioAdapter,
     modelLifecycleManager,
 } from "../audio/index.js";
+import { subtitleService, type SubtitleMode } from "../audio/subtitle.service.js";
 import { buildContinuityFramePrompts } from "../image/image-prompt.service.js";
 import { ImageStorageService } from "../image/image-storage.service.js";
 import {
@@ -27,12 +29,12 @@ const imageCheckpoint =
     process.env.PIPELINE_IMAGE_CHECKPOINT ?? imageProfile.configuredCheckpoint;
 
 const videoMode = (process.env.PIPELINE_VIDEO_MODE ?? "fflf") as "fflf" | "i2v";
-const imageWidth = Number(process.env.PIPELINE_IMAGE_WIDTH ?? (imageProfile.id === "sd15" ? 512 : 768));
-const imageHeight = Number(process.env.PIPELINE_IMAGE_HEIGHT ?? (imageProfile.id === "sd15" ? 768 : 1024));
-const videoWidth = Number(process.env.PIPELINE_VIDEO_WIDTH ?? 512);
-const videoHeight = Number(process.env.PIPELINE_VIDEO_HEIGHT ?? 672);
+const imageWidth = Number(process.env.PIPELINE_IMAGE_WIDTH ?? (imageProfile.id === "sd15" ? 768 : 1024));
+const imageHeight = Number(process.env.PIPELINE_IMAGE_HEIGHT ?? (imageProfile.id === "sd15" ? 448 : 576));
+const videoWidth = Number(process.env.PIPELINE_VIDEO_WIDTH ?? 640);
+const videoHeight = Number(process.env.PIPELINE_VIDEO_HEIGHT ?? 384);
 const videoFps = Number(process.env.PIPELINE_VIDEO_FPS ?? 24);
-const videoDuration = Number(process.env.PIPELINE_VIDEO_DURATION ?? 3);
+const videoDuration = Number(process.env.PIPELINE_VIDEO_DURATION ?? 5);
 
 // Fresh scene prompt (distinct from Dow Hill) testing continuity across Image -> Video -> Audio.
 const scenePrompts = buildContinuityFramePrompts({
@@ -333,6 +335,10 @@ const h1 = await comfyUIClient.waitForCompletion(q1.prompt_id, waitOptions);
             console.warn("  [SKIP] MMAudio:", mmStatus.reason);
         }
 
+        const dialogueVoice = process.env.PIPELINE_DIALOGUE_VOICE ?? "af_heart";
+        const subtitleMode = (process.env.PIPELINE_SUBTITLE_MODE ?? "soft") as SubtitleMode;
+        let dialogueDurationMs = videoDuration * 1000;
+
         if (koStatus.available) {
             const dlg = await modelLifecycleManager.runExclusive(
                 "kokoro",
@@ -345,17 +351,31 @@ const h1 = await comfyUIClient.waitForCompletion(q1.prompt_id, waitOptions);
                         shotNumber: 1,
                         audioType: "dialogue",
                         prompt: dialogueText,
+                        voice: dialogueVoice,
                         durationSeconds: videoDuration,
                         outputPath: path.join(outDir, "dialogue.wav"),
                     }),
                 { unloadAfter: true },
             );
+            dialogueDurationMs = dlg.durationMs ?? dialogueDurationMs;
             audioTracks.push({ audioType: "dialogue", filePath: dlg.outputPath, volume: 1.0 });
         } else {
             console.warn("  [SKIP] Kokoro:", koStatus.reason);
         }
 
         if (audioTracks.length > 0) {
+            let srtPath: string | undefined;
+            if (subtitleMode !== "none" && dialogueText.trim()) {
+                const subs = await subtitleService.generateSubtitles({
+                    text: dialogueText,
+                    durationMs: Math.min(dialogueDurationMs, videoDuration * 1000),
+                    outputDir: outDir,
+                    baseName: `subtitles-${runId}`,
+                });
+                srtPath = subs.srtPath;
+                console.log("  Saved Subtitles:", subs.srtPath);
+            }
+
             const mixed = await audioMixerService.mixTracks({
                 tracks: audioTracks,
                 targetDurationSeconds: videoDuration,
@@ -367,6 +387,9 @@ const h1 = await comfyUIClient.waitForCompletion(q1.prompt_id, waitOptions);
                 videoPath: videoOutPath,
                 audioPath: mixed.outputPath,
                 outputPath: path.join(outDir, `final-with-audio-${runId}.mp4`),
+                subtitlePath: srtPath,
+                subtitleMode,
+                subtitleLanguage: dialogueVoice.startsWith("h") ? "hin" : "eng",
             });
             console.log("  Saved Final Video with Audio:", muxed.outputPath);
         } else {

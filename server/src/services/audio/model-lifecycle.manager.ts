@@ -45,6 +45,9 @@ export class ModelLifecycleManager {
         this.registerUnloadHandler("wan22_ti2v_5b", async () => {
             await this.freeAndVerifyComfyUI();
         });
+        this.registerUnloadHandler("wan22_14b_i2v", async () => {
+            await this.freeAndVerifyComfyUI();
+        });
         this.registerUnloadHandler("sdxl", async () => {
             await this.freeAndVerifyComfyUI();
         });

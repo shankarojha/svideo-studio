@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   generateShotAudio,
+  generateShotSubtitles,
   getAudioMediaUrl,
   getAudioStatus,
   getShotAudioOverview,
@@ -12,7 +13,9 @@ import type {
   AudioGenerationRecord,
   AudioSystemStatus,
   AudioTrackType,
+  GeneratedSubtitlesResult,
   ShotAudioConfig,
+  SubtitleMode,
 } from "../types/audio";
 import "./AudioPanel.css";
 
@@ -48,6 +51,8 @@ export function AudioPanel({ shotId }: AudioPanelProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [conditionOnVideo, setConditionOnVideo] = useState<boolean>(true);
+  const [subtitleMode, setSubtitleMode] = useState<SubtitleMode>("soft");
+  const [subtitles, setSubtitles] = useState<GeneratedSubtitlesResult | null>(null);
 
   const loadData = useCallback(async () => {
     setError(null);
@@ -145,15 +150,44 @@ export function AudioPanel({ shotId }: AudioPanelProps) {
     }
   };
 
+  const handleGenerateSubtitles = async () => {
+    if (!shotId.trim()) return;
+    setBusyTrack("subtitles");
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await generateShotSubtitles(shotId.trim(), {
+        text: config.dialogueText ?? undefined,
+      });
+      setSubtitles(res);
+      setMessage(`Generated ${res.cues.length} subtitle cue(s) (.srt & .vtt).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to generate subtitles.");
+    } finally {
+      setBusyTrack(null);
+    }
+  };
+
   const handleMux = async () => {
     if (!shotId.trim()) return;
     setBusyTrack("mux");
     setError(null);
     setMessage(null);
     try {
-      const muxed = await muxShotAudio(shotId.trim(), mixPreviewPath ?? undefined);
+      const muxed = await muxShotAudio(shotId.trim(), {
+        audioPath: mixPreviewPath ?? undefined,
+        subtitlePath: subtitles?.relativeSrtPath,
+        subtitleMode,
+        autoGenerateSubtitles: true,
+      });
       setMuxedVideoPath(muxed.relativePath);
-      setMessage(`Combined audio with video (${(muxed.durationMs / 1000).toFixed(2)}s).`);
+      setMessage(
+        `Combined audio with video (${(muxed.durationMs / 1000).toFixed(2)}s${
+          muxed.subtitleMode && muxed.subtitleMode !== "none"
+            ? `, subtitles: ${muxed.subtitleMode}`
+            : ""
+        }).`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to combine audio with video.");
     } finally {
@@ -370,12 +404,40 @@ export function AudioPanel({ shotId }: AudioPanelProps) {
                 ? "Regenerate Dialogue"
                 : "Generate Dialogue"}
           </button>
+          <button
+            type="button"
+            disabled={busyTrack !== null || !(config.dialogueText ?? "").trim()}
+            onClick={() => void handleGenerateSubtitles()}
+          >
+            {busyTrack === "subtitles" ? "Generating Subtitles..." : "Generate Subtitles (.srt/.vtt)"}
+          </button>
         </div>
         {latestByType.get("dialogue")?.file_path && (
           <audio
             controls
             src={getAudioMediaUrl(latestByType.get("dialogue")!.file_path!)}
           />
+        )}
+        {subtitles && (
+          <div className="audio-preview">
+            <strong>Subtitles ({subtitles.cues.length} cues):</strong>{" "}
+            <a
+              href={getAudioMediaUrl(subtitles.relativeSrtPath)}
+              download="subtitles.srt"
+            >
+              Download .srt
+            </a>{" "}
+            |{" "}
+            <a
+              href={getAudioMediaUrl(subtitles.relativeVttPath)}
+              download="subtitles.vtt"
+            >
+              Download .vtt
+            </a>
+            <pre className="audio-note" style={{ whiteSpace: "pre-wrap", marginTop: 6 }}>
+              {subtitles.srtContent}
+            </pre>
+          </div>
         )}
       </div>
 
@@ -454,12 +516,30 @@ export function AudioPanel({ shotId }: AudioPanelProps) {
           ))}
         </div>
 
+        <div className="audio-row">
+          <label>
+            Subtitle Mode on Combine
+            <select
+              value={subtitleMode}
+              onChange={(e) => setSubtitleMode(e.target.value as SubtitleMode)}
+            >
+              <option value="soft">Soft MP4 Subtitle Track (Stream Copy)</option>
+              <option value="burn">Burned-in Subtitles (Re-encode)</option>
+              <option value="none">No Subtitles</option>
+            </select>
+          </label>
+        </div>
+
         <div className="audio-actions">
           <button type="button" disabled={busyTrack !== null} onClick={() => void handleMix()}>
             {busyTrack === "mix" ? "Mixing..." : "Mix & Preview Audio"}
           </button>
           <button type="button" disabled={busyTrack !== null} onClick={() => void handleMux()}>
-            {busyTrack === "mux" ? "Combining..." : "Combine Audio with Video (Copy Stream)"}
+            {busyTrack === "mux"
+              ? "Combining..."
+              : subtitleMode === "burn"
+                ? "Combine Audio + Burn Subtitles"
+                : "Combine Audio with Video (Copy Stream)"}
           </button>
         </div>
 

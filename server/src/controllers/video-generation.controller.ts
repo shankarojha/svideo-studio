@@ -7,6 +7,7 @@ import {
     getVideoSystemStatus,
     runSequentialShotPipeline,
     type VideoModelChoice,
+    type Wan14BGenerationOverrides,
     type WanGenerationOverrides,
 } from '../services/generation/sequential-pipeline.service.js';
 import {
@@ -132,6 +133,7 @@ export const generateShotVideoController = asyncHandler(
                 promptOverride?: string;
                 videoSeed?: number;
                 wanOptions?: WanGenerationOverrides;
+                wan14bOptions?: Wan14BGenerationOverrides;
             }
         >,
         res: Response,

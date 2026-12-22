@@ -53,6 +53,19 @@ export function generateShotVideo(
       shift?: number;
       customLoras?: WanCustomLoraSpec[];
     };
+    wan14bOptions?: {
+      mode?: "i2v" | "fflf";
+      negativePrompt?: string;
+      width?: number;
+      height?: number;
+      frames?: number;
+      fps?: number;
+      steps?: number;
+      cfg?: number;
+      samplerName?: string;
+      scheduler?: string;
+      shift?: number;
+    };
   },
 ) {
   return requestJson(

@@ -187,7 +187,7 @@ export const updateVideoGenerationSchema = z
         },
     );
 
-export const videoModelSchema = z.enum(['ltxv', 'wan22_ti2v_5b']);
+export const videoModelSchema = z.enum(['ltxv', 'wan22_ti2v_5b', 'wan22_14b_i2v']);
 
 export const wanCustomLoraSchema = z.object({
     enabled: z.boolean(),
@@ -210,6 +210,21 @@ export const runShotVideoSchema = z.object({
             shift: z.number().finite().positive().optional(),
             speedLoraEnabled: z.boolean().optional(),
             customLoras: z.array(wanCustomLoraSchema).max(3).optional(),
+        })
+        .optional(),
+    wan14bOptions: z
+        .object({
+            mode: z.enum(['i2v', 'fflf']).optional(),
+            negativePrompt: z.string().trim().optional(),
+            width: positiveIntegerSchema.optional(),
+            height: positiveIntegerSchema.optional(),
+            frames: positiveIntegerSchema.optional(),
+            fps: positiveIntegerSchema.optional(),
+            steps: positiveIntegerSchema.optional(),
+            cfg: z.number().finite().positive().optional(),
+            samplerName: z.string().trim().min(1).optional(),
+            scheduler: z.string().trim().min(1).optional(),
+            shift: z.number().finite().positive().optional(),
         })
         .optional(),
 });

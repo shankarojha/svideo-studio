@@ -2,8 +2,10 @@ import type {
   AudioGenerationRecord,
   AudioSystemStatus,
   AudioTrackType,
+  GeneratedSubtitlesResult,
   ShotAudioConfig,
   ShotAudioOverview,
+  SubtitleMode,
 } from "../types/audio";
 
 const API_BASE =
@@ -80,13 +82,34 @@ export function mixShotAudio(shotId: string): Promise<{
   });
 }
 
-export function muxShotAudio(shotId: string, audioPath?: string): Promise<{
+export function generateShotSubtitles(
+  shotId: string,
+  payload?: { text?: string; durationMs?: number; offsetMs?: number },
+): Promise<GeneratedSubtitlesResult> {
+  return requestJson(`/api/audio/shots/${encodeURIComponent(shotId)}/subtitles`, {
+    method: "POST",
+    body: JSON.stringify(payload ?? {}),
+  });
+}
+
+export function muxShotAudio(
+  shotId: string,
+  options?: {
+    audioPath?: string;
+    subtitlePath?: string;
+    subtitleMode?: SubtitleMode;
+    subtitleLanguage?: string;
+    autoGenerateSubtitles?: boolean;
+  },
+): Promise<{
   relativePath: string;
   durationMs: number;
+  subtitleMode?: SubtitleMode;
+  relativeSubtitlePath?: string;
 }> {
   return requestJson(`/api/audio/shots/${encodeURIComponent(shotId)}/mux`, {
     method: "POST",
-    body: JSON.stringify(audioPath ? { audioPath } : {}),
+    body: JSON.stringify(options ?? {}),
   });
 }
 

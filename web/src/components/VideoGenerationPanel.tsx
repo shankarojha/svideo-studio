@@ -26,7 +26,7 @@ const DEFAULT_LORAS: WanCustomLoraSpec[] = [
 export function VideoGenerationPanel({ shotId }: VideoGenerationPanelProps) {
   const [status, setStatus] = useState<VideoSystemStatus | null>(null);
   const [history, setHistory] = useState<VideoGenerationRecord[]>([]);
-  const [videoModel, setVideoModel] = useState<VideoModelChoice>("ltxv");
+  const [videoModel, setVideoModel] = useState<VideoModelChoice>("wan22_ti2v_5b");
   const [promptOverride, setPromptOverride] = useState("");
   const [videoSeed, setVideoSeed] = useState(424242);
 
@@ -39,6 +39,17 @@ export function VideoGenerationPanel({ shotId }: VideoGenerationPanelProps) {
   const [wanScheduler, setWanScheduler] = useState("simple");
   const [wanNegativePrompt, setWanNegativePrompt] = useState("");
   const [customLoras, setCustomLoras] = useState<WanCustomLoraSpec[]>(DEFAULT_LORAS);
+
+  // Wan 2.2 14B I2V (Experimental) options
+  const [wan14bMode, setWan14bMode] = useState<"i2v" | "fflf">("i2v");
+  const [wan14bFrames, setWan14bFrames] = useState(17);
+  const [wan14bFps, setWan14bFps] = useState(16);
+  const [wan14bSteps, setWan14bSteps] = useState(20);
+  const [wan14bCfg, setWan14bCfg] = useState(4.0);
+  const [wan14bShift, setWan14bShift] = useState(8.0);
+  const [wan14bSampler, setWan14bSampler] = useState("euler");
+  const [wan14bScheduler, setWan14bScheduler] = useState("simple");
+  const [wan14bNegativePrompt, setWan14bNegativePrompt] = useState("");
 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -108,6 +119,22 @@ export function VideoGenerationPanel({ shotId }: VideoGenerationPanelProps) {
                 customLoras: customLoras.filter((l) => l.enabled && l.loraName),
               }
             : undefined,
+        wan14bOptions:
+          videoModel === "wan22_14b_i2v"
+            ? {
+                mode: wan14bMode,
+                negativePrompt: wan14bNegativePrompt.trim() || undefined,
+                width: 832,
+                height: 480,
+                frames: wan14bFrames,
+                fps: wan14bFps,
+                steps: wan14bSteps,
+                cfg: wan14bCfg,
+                samplerName: wan14bSampler,
+                scheduler: wan14bScheduler,
+                shift: wan14bShift,
+              }
+            : undefined,
       });
       setMessage(`Video generated with ${videoModel}.`);
       await loadData();
@@ -128,7 +155,7 @@ export function VideoGenerationPanel({ shotId }: VideoGenerationPanelProps) {
         <div>
           <h2>Video Generation</h2>
           <p className="vid-panel__subtitle">
-            Select LTX-Video 2B Distilled (default) or Wan 2.2 TI2V-5B with dynamic LoRA chaining.
+            Select Wan TI2V-5B (default), LTX-Video 2B Distilled, or Wan 2.2 14B I2V (Experimental).
           </p>
         </div>
         <button type="button" onClick={() => void loadData()} disabled={busy}>
@@ -180,6 +207,113 @@ export function VideoGenerationPanel({ shotId }: VideoGenerationPanelProps) {
           onChange={(e) => setPromptOverride(e.target.value)}
         />
       </label>
+
+      {videoModel === "wan22_14b_i2v" && (
+        <div className="vid-wan-box">
+          <p className="vid-note">
+            <strong>High Memory Warning (Experimental):</strong> Wan 2.2 14B Q4_K_M swaps HighNoise &amp; LowNoise experts (~10 GB each) through 16 GB RAM/swap. Keep resolution at 832x480 and frames at 17 (1s) or 49 (3s).
+          </p>
+          <div className="vid-row">
+            <label>
+              14B Mode
+              <select
+                value={wan14bMode}
+                onChange={(e) => setWan14bMode(e.target.value as "i2v" | "fflf")}
+              >
+                <option value="i2v">I2V (First Frame)</option>
+                <option value="fflf">FFLF (First &amp; Last Frame)</option>
+              </select>
+            </label>
+
+            <label>
+              Frames (4n+1)
+              <input
+                type="number"
+                min={9}
+                max={49}
+                step={4}
+                value={wan14bFrames}
+                onChange={(e) => setWan14bFrames(Number(e.target.value))}
+              />
+            </label>
+
+            <label>
+              FPS
+              <input
+                type="number"
+                min={8}
+                max={24}
+                value={wan14bFps}
+                onChange={(e) => setWan14bFps(Number(e.target.value))}
+              />
+            </label>
+
+            <label>
+              Steps
+              <input
+                type="number"
+                min={4}
+                max={40}
+                value={wan14bSteps}
+                onChange={(e) => setWan14bSteps(Number(e.target.value))}
+              />
+            </label>
+
+            <label>
+              CFG
+              <input
+                type="number"
+                step={0.5}
+                min={1}
+                max={12}
+                value={wan14bCfg}
+                onChange={(e) => setWan14bCfg(Number(e.target.value))}
+              />
+            </label>
+
+            <label>
+              Shift
+              <input
+                type="number"
+                step={0.5}
+                min={1}
+                max={16}
+                value={wan14bShift}
+                onChange={(e) => setWan14bShift(Number(e.target.value))}
+              />
+            </label>
+          </div>
+
+          <div className="vid-row">
+            <label>
+              Sampler
+              <input
+                type="text"
+                value={wan14bSampler}
+                onChange={(e) => setWan14bSampler(e.target.value)}
+              />
+            </label>
+            <label>
+              Scheduler
+              <input
+                type="text"
+                value={wan14bScheduler}
+                onChange={(e) => setWan14bScheduler(e.target.value)}
+              />
+            </label>
+          </div>
+
+          <label className="vid-prompt">
+            Negative Prompt (optional)
+            <textarea
+              rows={2}
+              placeholder="Optional negative prompt..."
+              value={wan14bNegativePrompt}
+              onChange={(e) => setWan14bNegativePrompt(e.target.value)}
+            />
+          </label>
+        </div>
+      )}
 
       {videoModel === "wan22_ti2v_5b" && (
         <div className="vid-wan-box">
