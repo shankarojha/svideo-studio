@@ -187,6 +187,33 @@ export const updateVideoGenerationSchema = z
         },
     );
 
+export const videoModelSchema = z.enum(['ltxv', 'wan22_ti2v_5b']);
+
+export const wanCustomLoraSchema = z.object({
+    enabled: z.boolean(),
+    loraName: z.string().trim().min(1, 'LoRA filename is required'),
+    strength: z.number().finite().min(-2.0).max(2.0).optional(),
+});
+
+export const runShotVideoSchema = z.object({
+    videoModel: videoModelSchema.optional(),
+    promptOverride: z.string().trim().min(1).optional(),
+    videoSeed: z.number().int().nonnegative().optional(),
+    wanOptions: z
+        .object({
+            mode: z.enum(['t2v', 'i2v']).optional(),
+            negativePrompt: z.string().trim().optional(),
+            steps: positiveIntegerSchema.optional(),
+            cfg: z.number().finite().positive().optional(),
+            samplerName: z.string().trim().min(1).optional(),
+            scheduler: z.string().trim().min(1).optional(),
+            shift: z.number().finite().positive().optional(),
+            speedLoraEnabled: z.boolean().optional(),
+            customLoras: z.array(wanCustomLoraSchema).max(3).optional(),
+        })
+        .optional(),
+});
+
 export type CreateVideoGenerationInput =
     z.infer<typeof createVideoGenerationSchema>;
 

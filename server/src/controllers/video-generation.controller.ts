@@ -1,5 +1,14 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Request, Response } from 'express';
 
+import { imageConfig } from '../config/image.js';
+import {
+    getVideoSystemStatus,
+    runSequentialShotPipeline,
+    type VideoModelChoice,
+    type WanGenerationOverrides,
+} from '../services/generation/sequential-pipeline.service.js';
 import {
     createVideoGeneration,
     getVideoGenerationById,
@@ -12,6 +21,7 @@ import type {
     VideoGenerationUpdate,
 } from '../types/video.types.js';
 
+import { AppError } from '../utils/app-error.js';
 import { asyncHandler } from '../utils/async-handler.js';
 
 
@@ -90,7 +100,7 @@ export const updateVideoGenerationController =
             const generation =
                 await updateVideoGeneration(
                     req.params.generationId,
-                req.body,
+                    req.body,
                 );
 
             res.status(200).json({
@@ -99,3 +109,66 @@ export const updateVideoGenerationController =
             });
         },
     );
+
+
+export const getVideoStatusController = asyncHandler(
+    async (_req: Request, res: Response) => {
+        const status = await getVideoSystemStatus();
+        res.status(200).json({
+            status: 'success',
+            data: status,
+        });
+    },
+);
+
+
+export const generateShotVideoController = asyncHandler(
+    async (
+        req: Request<
+            { shotId: string },
+            unknown,
+            {
+                videoModel?: VideoModelChoice;
+                promptOverride?: string;
+                videoSeed?: number;
+                wanOptions?: WanGenerationOverrides;
+            }
+        >,
+        res: Response,
+    ) => {
+        const result = await runSequentialShotPipeline({
+            shotId: req.params.shotId,
+            runImages: false,
+            runVideo: true,
+            ...req.body,
+        });
+
+        res.status(200).json({
+            status: 'success',
+            data: result,
+        });
+    },
+);
+
+
+export const serveVideoMediaController = asyncHandler(
+    async (req: Request, res: Response) => {
+        const relPath = String(req.query.path ?? '').trim();
+        if (!relPath) {
+            throw new AppError("Missing query parameter 'path'", 400);
+        }
+
+        const storageRoot = path.resolve(imageConfig.storageRoot);
+        const resolved = path.resolve(storageRoot, relPath);
+
+        if (!resolved.startsWith(storageRoot + path.sep)) {
+            throw new AppError('Invalid media path', 403);
+        }
+
+        if (!fs.existsSync(resolved)) {
+            throw new AppError('Video file not found', 404);
+        }
+
+        res.sendFile(resolved);
+    },
+);

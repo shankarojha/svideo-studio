@@ -1,5 +1,7 @@
 import {
     videoWorkflowRegistry,
+    Wan22TI2V5BAdapter,
+    type Wan22TI2V5BInput,
 } from "./workflows/index.js";
 
 import type {
@@ -209,6 +211,71 @@ export class VideoGenerationExecutor {
                     outputVideoPath:
                         savedVideo.relativePath
                 }
+            };
+        } finally {
+            await this.cleanupMemory();
+        }
+    }
+
+    async submitWan22(
+        input: Wan22TI2V5BInput,
+        availableLoras?: string[],
+    ): Promise<{
+        promptId: string;
+        mode: "t2v" | "i2v";
+        appliedLoras: Array<{ nodeId: string; loraName: string; strength: number }>;
+    }> {
+        const adapter = new Wan22TI2V5BAdapter();
+        const prepared = adapter.prepare(input, availableLoras);
+        const result = await this.client.queuePrompt(prepared.request);
+
+        return {
+            promptId: result.prompt_id,
+            mode: input.mode,
+            appliedLoras: prepared.appliedLoras,
+        };
+    }
+
+    async executeWan22(
+        input: Wan22TI2V5BInput,
+        context: VideoGenerationExecutionContext,
+        availableLoras?: string[],
+    ): Promise<{
+        promptId: string;
+        mode: "t2v" | "i2v";
+        appliedLoras: Array<{ nodeId: string; loraName: string; strength: number }>;
+        history: ComfyUIHistory;
+        video: ResolvedComfyUIVideo;
+    }> {
+        const submission = await this.submitWan22(input, availableLoras);
+
+        try {
+            const history = await this.client.waitForCompletion(submission.promptId);
+            const video = resolveVideoOutput(history, submission.promptId);
+            const shot = await getShotById(context.shotId);
+
+            if (!shot) {
+                throw new Error(`Shot ${context.shotId} was not found.`);
+            }
+
+            const savedVideo = await this.videoAssetService.saveComfyUIVideo({
+                projectId: shot.project_id,
+                shotNumber: shot.shot_number,
+                generationId: context.generationId,
+                output: video,
+            });
+
+            await updateVideoGeneration(context.generationId, {
+                output_video_path: savedVideo.relativePath,
+            });
+
+            return {
+                ...submission,
+                history,
+                video: {
+                    ...video,
+                    outputVideoPath: savedVideo.relativePath,
+                },
             };
         } finally {
             await this.cleanupMemory();

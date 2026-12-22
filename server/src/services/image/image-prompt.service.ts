@@ -53,19 +53,19 @@ export function buildContinuityFramePrompts(
         "later moment near the end of the same continuous shot, natural progression of pose, position, and subtle environmental motion while preserving identical framing and scene layout";
 
     const firstFramePrompt = compactClauses([
-        `Opening frame of continuous cinematic shot: ${baseScene}`,
-        openingAction,
         sharedIdentity,
+        openingAction,
+        baseScene,
         sharedWorld,
-        "exact scene continuity baseline",
+        "cinematic opening frame",
     ]);
 
     const lastFramePrompt = compactClauses([
-        `Final frame of the exact same continuous cinematic shot: ${baseScene}`,
-        closingState,
         sharedIdentity,
+        closingState,
+        baseScene,
         sharedWorld,
-        "strict visual continuity with opening frame, same location, same lighting, same character appearance and clothing",
+        "exact same scene, lighting, and character continuity",
     ]);
 
     return {

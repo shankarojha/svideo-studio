@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { audioTrackTypeSchema } from "./audio.validator.js";
+import { videoModelSchema, wanCustomLoraSchema } from "./video-generation.validator.js";
 
 const uuidSchema = z.uuid("Invalid UUID");
 const positiveInt = z.number().int().positive();
@@ -78,6 +79,20 @@ export const activateFrameGenerationSchema = z.object({
 export const runSequentialPipelineSchema = z.object({
     runImages: z.boolean().optional(),
     runVideo: z.boolean().optional(),
+    videoModel: videoModelSchema.optional(),
+    wanOptions: z
+        .object({
+            mode: z.enum(["t2v", "i2v"]).optional(),
+            negativePrompt: z.string().trim().optional(),
+            steps: positiveInt.optional(),
+            cfg: z.number().finite().positive().optional(),
+            samplerName: z.string().trim().min(1).optional(),
+            scheduler: z.string().trim().min(1).optional(),
+            shift: z.number().finite().positive().optional(),
+            speedLoraEnabled: z.boolean().optional(),
+            customLoras: z.array(wanCustomLoraSchema).max(3).optional(),
+        })
+        .optional(),
     audioStages: z.array(audioTrackTypeSchema).optional(),
     mixAudio: z.boolean().optional(),
     muxAudioWithVideo: z.boolean().optional(),

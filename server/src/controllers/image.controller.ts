@@ -6,7 +6,11 @@ import { imageConfig, type ImageModelFamily } from "../config/image.js";
 import { asyncHandler } from "../utils/async-handler.js";
 import { AppError } from "../utils/app-error.js";
 import type { AudioTrackType } from "../services/audio/audio.types.js";
-import { runSequentialShotPipeline } from "../services/generation/sequential-pipeline.service.js";
+import {
+    runSequentialShotPipeline,
+    type VideoModelChoice,
+    type WanGenerationOverrides,
+} from "../services/generation/sequential-pipeline.service.js";
 import {
     cancelImageGeneration,
     deriveAndSaveShotFramePrompts,
@@ -155,6 +159,8 @@ export const runSequentialPipelineController = asyncHandler(
             {
                 runImages?: boolean;
                 runVideo?: boolean;
+                videoModel?: VideoModelChoice;
+                wanOptions?: WanGenerationOverrides;
                 audioStages?: AudioTrackType[];
                 mixAudio?: boolean;
                 muxAudioWithVideo?: boolean;
